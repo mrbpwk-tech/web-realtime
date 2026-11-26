@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Monitoring Sales & Stok Realtime (AM, AS, Per Toko)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="p-4 md:p-6">
+
+  <!-- Top Bar & Upload Panel -->
+  <div class="max-w-[1440px] mx-auto bg-white shadow-md rounded-lg p-5 mb-5 border border-gray-200">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-4 mb-4">
+      <div>
+        <h1 class="text-xl font-bold text-gray-800">Dashboard Monitoring Sales & Stok Realtime</h1>
+        <p class="text-xs text-gray-500">Rekap Per AM, Per AS, dan Detail Per Toko (Master Struktur + MRB QTY Stok H-1 + Realtime 6 Cabang)</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnToggleUpload" type="button" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded shadow transition">
+          ▲ Sembunyikan Menu Upload
+        </button>
+        <button id="btnResetAll" type="button" class="bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium px-4 py-2 rounded shadow transition">
+          Reset Semua Data
+        </button>
+        <button id="btnExportCSV" type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded shadow transition">
+          Export Excel (CSV)
+        </button>
+        <button id="btnOpenExportImg" type="button" class="bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium px-4 py-2 rounded shadow transition">
+          Export JPG + Analisa
+        </button>
+        <button id="btnOpenAnalysisMenu" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded shadow transition">
+          📊 Analisa
+        </button>
+        <button id="btnQuickShareImg" type="button" class="bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium px-4 py-2 rounded shadow transition">
+          🖼️ Bagikan Gambar
+        </button>
+      </div>
+    </div>
+
+    <!-- Menu Upload Data -->
+    <div id="uploadSection" class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-lg border border-slate-200">
+      <!-- 1. Upload Struktur -->
+      <div class="bg-white p-3 rounded border border-gray-300 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <label for="fileStruktur" class="block text-xs font-bold text-gray-700 uppercase">1. Master Struktur (CSV)</label>
+            <button id="btnResetStruktur" type="button" title="Reset hanya Master Struktur" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+              ↻ Reset
+            </button>
+          </div>
+          <p class="text-[11px] text-gray-500 mb-2">File: <code>struktur_update.csv</code> (Acuan CAB, AM, AS, Toko, DCI/IGR)</p>
+          <input type="file" id="fileStruktur" accept=".csv" class="block w-full text-xs text-gray-600 file:mr-2 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+        </div>
+        <div id="statusStruktur" class="mt-2 text-[11px] font-medium text-amber-600">Belum diupload</div>
+      </div>
+
+      <!-- 2. Upload MRB QTY -->
+      <div class="bg-white p-3 rounded border border-gray-300 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <label for="fileMrb" class="block text-xs font-bold text-gray-700 uppercase">2. Data Stok H-1 (CSV)</label>
+            <button id="btnResetMrb" type="button" title="Reset hanya Data Stok H-1 (MRB)" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+              ↻ Reset
+            </button>
+          </div>
+          <p class="text-[11px] text-gray-500 mb-2">File: <code>MRB QTY xxxxx.csv</code> (Kolom <b>Order</b> = Stok H-1)</p>
+          <input type="file" id="fileMrb" accept=".csv" class="block w-full text-xs text-gray-600 file:mr-2 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+          <div class="mt-2 flex items-center gap-2">
+            <input type="checkbox" id="chkFilterSkuRealtime" checked class="rounded text-blue-600" />
+            <label for="chkFilterSkuRealtime" class="text-[11px] text-gray-600">Hanya hitung item yang ada di data Realtime</label>
+          </div>
+        </div>
+        <div id="statusMrb" class="mt-1 text-[11px] font-medium text-amber-600">Belum diupload</div>
+      </div>
+
+      <!-- 3. Upload Data Realtime (Bisa 6 File sekaligus) -->
+      <div class="bg-white p-3 rounded border border-gray-300 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <label for="fileRealtime" class="block text-xs font-bold text-gray-700 uppercase">3. Data Realtime Cabang (TXT)</label>
+            <button id="btnResetRealtime" type="button" title="Reset hanya Data Realtime" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+              ↻ Reset
+            </button>
+          </div>
+          <p class="text-[11px] text-gray-500 mb-2">Pilih hingga 6 file laporan realtime cabang (<code>Cabang: Gxxx</code>)</p>
+          <input type="file" id="fileRealtime" accept=".txt,.csv,.log" multiple class="block w-full text-xs text-gray-600 file:mr-2 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100" />
+        </div>
+        <div id="statusRealtime" class="mt-2 text-[11px] font-medium text-amber-600">Belum diupload (0/6 Cabang)</div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs (View Mode) -->
+    <div id="navTabsBar" class="mt-5 border-b border-gray-300 flex flex-wrap gap-2">
+      <button type="button" data-tab="AM" class="tab-btn active-tab px-5 py-2.5 text-sm font-bold rounded-t-lg border border-b-0 transition">
+        1. Rekap Per AM
+      </button>
+      <button type="button" data-tab="AS" class="tab-btn inactive-tab px-5 py-2.5 text-sm font-bold rounded-t-lg border border-b-0 transition">
+        2. Rekap Per AS
+      </button>
+      <button type="button" data-tab="TOKO" class="tab-btn inactive-tab px-5 py-2.5 text-sm font-bold rounded-t-lg border border-b-0 transition">
+        3. Detail Per Toko
+      </button>
+    </div>
+
+    <!-- Filter Controls -->
+    <div class="mt-4 flex flex-wrap items-end justify-between gap-4">
+      <div class="flex flex-wrap items-end gap-3">
+        <!-- Filter CAB -->
+        <div>
+          <label for="filterCab" class="block text-xs font-bold text-gray-700 mb-1">CAB (CABANG)</label>
+          <select id="filterCab" class="border border-gray-300 rounded px-3 py-1.5 text-sm font-semibold bg-white min-w-[150px] focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="ALL">SEMUA CABANG</option>
+          </select>
+        </div>
+
+        <!-- Filter AM -->
+        <div>
+          <label for="filterAm" class="block text-xs font-bold text-gray-700 mb-1">AM</label>
+          <select id="filterAm" class="border border-gray-300 rounded px-3 py-1.5 text-sm font-semibold bg-white min-w-[140px] focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="ALL">SEMUA AM</option>
+          </select>
+        </div>
+
+        <!-- Filter AS (Muncul di Tab AS & TOKO) -->
+        <div id="wrapFilterAs" class="hidden">
+          <label for="filterAs" class="block text-xs font-bold text-gray-700 mb-1">AS</label>
+          <select id="filterAs" class="border border-gray-300 rounded px-3 py-1.5 text-sm font-semibold bg-white min-w-[140px] focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="ALL">SEMUA AS</option>
+          </select>
+        </div>
+
+        <!-- Filter DCI/IGR & Status (Khusus Tab TOKO) -->
+        <div id="wrapFilterKet" class="hidden">
+          <label for="filterKet" class="block text-xs font-bold text-gray-700 mb-1">DCI / IGR</label>
+          <select id="filterKet" class="border border-gray-300 rounded px-3 py-1.5 text-sm font-semibold bg-white min-w-[120px] focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="ALL">SEMUA</option>
+          </select>
+        </div>
+
+        <div id="wrapFilterStatus" class="hidden">
+          <label for="filterStatus" class="block text-xs font-bold text-gray-700 mb-1">STATUS TOKO</label>
+          <select id="filterStatus" class="border border-gray-300 rounded px-3 py-1.5 text-sm bg-white min-w-[170px] focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="ALL">Semua Toko</option>
+            <option value="NO_SALES">Ada Stok No Sales</option>
+            <option value="HAS_SALES">Ada Sales (Qty > 0)</option>
+            <option value="ZERO_STOCK">Stok Kosong (0)</option>
+          </select>
+        </div>
+
+        <!-- Search Kode/Nama Toko (Khusus Tab TOKO) -->
+        <div id="wrapSearchToko" class="hidden">
+          <label for="searchToko" class="block text-xs font-bold text-gray-700 mb-1">CARI KDTK / NAMA TOKO</label>
+          <input type="text" id="searchToko" placeholder="Ketik kode/nama..." class="border border-gray-300 rounded px-3 py-1.5 text-sm bg-white w-[180px] focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <!-- Sort By -->
+        <div>
+          <label for="sortBy" class="block text-xs font-bold text-gray-700 mb-1">SORT BY</label>
+          <select id="sortBy" class="border border-gray-300 rounded px-3 py-1.5 text-sm bg-white min-w-[200px]">
+            <!-- Options diisi dinamis sesuai Tab -->
+          </select>
+        </div>
+      </div>
+
+      <!-- Status Cabang Terupload -->
+      <div id="branchBadges" class="flex flex-wrap gap-1.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Main Excel-Style Dashboard Table -->
+  <div class="max-w-[1440px] mx-auto bg-white shadow-md rounded-xl p-5 border border-slate-200">
+    <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+      <div class="text-xs font-semibold text-gray-700" id="activeFilterLabel">Mode: Rekap Per AM | CAB = ALL | AM = ALL</div>
+      <div class="text-xs italic font-bold text-gray-700">Sort By: <span id="sortLabel">-</span></div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="excel-table" id="dashboardTable">
+      <thead id="tableHead"></thead>
+      <tbody id="tableBody">
+        <tr>
+          <td colspan="12" class="text-center py-8 text-gray-500">
+            Silakan upload file <b>struktur_update.csv</b>, <b>MRB QTY xxxxx.csv</b>, dan file <b>Data Realtime</b> pada menu di atas.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+
+    <!-- Pagination untuk Tab Per Toko jika baris sangat banyak -->
+    <div id="paginationBar" class="hidden mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-700">
+      <div id="pageInfo">Menampilkan 0 - 0 dari 0 toko</div>
+      <div class="flex items-center gap-2">
+        <label>Tampilkan:
+          <select id="pageSize" class="border border-gray-300 rounded px-2 py-1">
+            <option value="100">100 baris</option>
+            <option value="250">250 baris</option>
+            <option value="500">500 baris</option>
+            <option value="ALL">Semua</option>
+          </select>
+        </label>
+        <button id="btnPrevPage" type="button" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded font-semibold disabled:opacity-40">‹ Prev</button>
+        <span id="pageNumber" class="font-bold">1 / 1</span>
+        <button id="btnNextPage" type="button" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded font-semibold disabled:opacity-40">Next ›</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Fitur Tambahan: Analisa -->
+  <div id="analysisMenuModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto border border-gray-200 p-5">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <div>
+          <h2 class="text-lg font-bold text-gray-800">Analisa Performa & Prioritas Tindak Lanjut</h2>
+          <p class="text-xs text-gray-500">Ringkasan KPI utama, daftar prioritas SPD / No Sales, dan teks analisa siap salin</p>
+        </div>
+        <button id="btnCloseAnalysisMenu" type="button" class="text-gray-500 hover:text-gray-800 text-xl font-bold px-2">&times;</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <div>
+          <label for="analysisTargetRoleMenu" class="block text-xs font-bold text-gray-700 mb-1">TARGET ANALISA</label>
+          <select id="analysisTargetRoleMenu" class="w-full border border-gray-300 rounded px-3 py-1.5 text-sm bg-white">
+            <option value="AUTO">Otomatis (Sesuai Tab & Filter Aktif)</option>
+            <option value="AM">Khusus untuk AM (Area Manager)</option>
+            <option value="AS">Khusus untuk AS (Area Supervisor)</option>
+            <option value="TOKO">Khusus Detail Toko / No Sales</option>
+          </select>
+        </div>
+        <div class="flex items-end justify-start md:justify-end gap-2">
+          <button id="btnRegenAnalysisMenu" type="button" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold px-3 py-2 rounded border border-slate-300">
+            ↻ Buat Ulang Analisa
+          </button>
+          <button id="btnCopyAnalysisMenu" type="button" class="text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold px-3.5 py-2 rounded">
+            Salin Analisa
+          </button>
+        </div>
+      </div>
+
+      <div id="analysisSummaryCards" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4"></div>
+
+      <div class="mb-3">
+        <div class="flex items-center justify-between mb-1">
+          <label for="analysisMenuTextBox" class="block text-xs font-bold text-gray-700">TEKS ANALISA (BISA DIEDIT)</label>
+          <span id="copyFeedbackMenu" class="text-[11px] text-emerald-600 font-semibold h-4"></span>
+        </div>
+        <textarea id="analysisMenuTextBox" rows="11" class="w-full border border-gray-300 rounded-lg p-3 text-xs font-mono leading-relaxed text-gray-800 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+      </div>
+
+      <div class="flex flex-wrap justify-between items-center gap-2 border-t pt-3">
+        <button id="btnJumpToShareImage" type="button" class="bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded shadow">
+          🖼️ Lanjut ke Bagikan Gambar
+        </button>
+        <button id="btnCloseAnalysisMenuFooter" type="button" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs sm:text-sm font-semibold px-4 py-2 rounded">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Export Gambar & Analisa AM / AS -->
+  <div id="exportImageModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto border border-gray-200 p-5">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <div>
+          <h2 class="text-lg font-bold text-gray-800">Export JPG & Analisa (Share ke AM / AS)</h2>
+          <p class="text-xs text-gray-500">Otomatis menyusun ringkasan performa, catatan prioritas tindakan, dan format gambar siap kirim</p>
+        </div>
+        <button id="btnCloseExportImg" type="button" class="text-gray-500 hover:text-gray-800 text-xl font-bold px-2">&times;</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <div>
+          <label for="analysisTargetRole" class="block text-xs font-bold text-gray-700 mb-1">TUJUAN SHARE ANALISA</label>
+          <select id="analysisTargetRole" class="w-full border border-gray-300 rounded px-3 py-1.5 text-sm bg-white">
+            <option value="AUTO">Otomatis (Sesuai Tab & Filter Aktif)</option>
+            <option value="AM">Khusus untuk AM (Area Manager)</option>
+            <option value="AS">Khusus untuk AS (Area Supervisor)</option>
+            <option value="TOKO">Khusus Detail Toko / No Sales</option>
+          </select>
+        </div>
+        <div class="flex items-end gap-4 pb-1">
+          <label class="flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer">
+            <input type="checkbox" id="chkIncludeAnalysisInImg" class="rounded text-violet-600" />
+            Sertakan Analisa di dalam Gambar JPG (opsional)
+          </label>
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <div class="flex items-center justify-between mb-1">
+          <label for="analysisTextBox" class="block text-xs font-bold text-gray-700">ANALISA SIAP SHARE (BISA DIEDIT)</label>
+          <div class="flex items-center gap-2">
+            <button id="btnRegenAnalysis" type="button" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold px-2.5 py-1 rounded border border-slate-300">
+              ↻ Buat Ulang Analisa
+            </button>
+            <button id="btnCopyAnalysis" type="button" class="text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold px-3 py-1 rounded">
+              Salin Analisa
+            </button>
+          </div>
+        </div>
+        <textarea id="analysisTextBox" rows="8" class="w-full border border-gray-300 rounded-lg p-3 text-xs font-mono leading-relaxed text-gray-800 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-violet-500"></textarea>
+        <div id="copyFeedback" class="text-[11px] text-emerald-600 font-semibold mt-1 h-4"></div>
+      </div>
+
+      <div class="mb-4">
+        <div class="text-xs font-bold text-gray-700 mb-1">PREVIEW GAMBAR (JPG — TABEL LENGKAP & CONDITIONAL FORMATTING)</div>
+        <div class="border border-gray-300 rounded-lg p-2 bg-gray-100 overflow-auto max-h-72">
+          <canvas id="exportPreviewCanvas" class="max-w-full h-auto bg-white shadow-sm"></canvas>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-end gap-2 border-t pt-3">
+        <button id="btnShareImgNative" type="button" class="bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold px-4 py-2 rounded shadow">
+          📤 Bagikan Gambar
+        </button>
+        <button id="btnDownloadImg" type="button" class="bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold px-4 py-2 rounded shadow">
+          Unduh Gambar (JPG)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
