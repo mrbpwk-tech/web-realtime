@@ -1198,21 +1198,18 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
   const selAs = $('filterAs') ? $('filterAs').value : 'ALL';
   const headerTime = getHeaderTime(selCab);
 
-  // Skala HD (2x - 3x) agar teks, garis tabel, dan angka tajam saat di-export / dibagikan
-  const scale = Math.max(2, Math.min(3, window.devicePixelRatio || 2));
-
-  const width = tab === 'TOKO' ? 1280 : 1180;
-  const pad = 28;
-  const rowHeight = 28;
-  const groupHeaderH = 26;
-  const colHeaderH = 28;
-  const totalRowH = 30;
+  const width = tab === 'TOKO' ? 1360 : 1240;
+  const pad = 32;
+  const rowHeight = 32;
+  const groupHeaderH = 30;
+  const colHeaderH = 32;
+  const totalRowH = 34;
   const tableHeaderTotalH = groupHeaderH + colHeaderH + totalRowH;
   const tableHeight = tableHeaderTotalH + Math.max(1, rows.length) * rowHeight;
 
   const ctx = canvas.getContext('2d');
   ctx.save();
-  ctx.font = '13px "Inter", "Segoe UI", Arial, sans-serif';
+  ctx.font = '14px "Inter", "Segoe UI", Arial, sans-serif';
   let wrappedAnalysisLines = [];
   if (includeAnalysis && analysisRaw.trim()) {
     analysisRaw.split('\n').forEach(para => {
@@ -1226,20 +1223,26 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
   ctx.restore();
 
   const analysisBoxHeight = includeAnalysis && wrappedAnalysisLines.length > 0
-    ? (wrappedAnalysisLines.length * 20 + 52)
+    ? (wrappedAnalysisLines.length * 22 + 56)
     : 0;
-  const bannerH = 66;
-  const gapAfterBanner = 16;
-  const gapAfterTable = analysisBoxHeight > 0 ? 18 : 0;
+  const bannerH = 72;
+  const gapAfterBanner = 18;
+  const gapAfterTable = analysisBoxHeight > 0 ? 20 : 0;
   const height = pad + bannerH + gapAfterBanner + tableHeight + gapAfterTable + analysisBoxHeight + pad;
 
-  // Set buffer canvas ke resolusi tinggi (scale x) lalu skalakan koordinat gambar
+  // Target skala 4x (Ultra HD), dibatasi otomatis agar tidak melebihi limit kanvas browser (15.000px)
+  const MAX_CANVAS_DIM = 15000;
+  const maxSafeScale = Math.min(MAX_CANVAS_DIM / width, MAX_CANVAS_DIM / height);
+  const scale = Math.max(2, Math.min(4, maxSafeScale));
+
+  // Set buffer canvas ke resolusi Ultra HD lalu skalakan koordinat gambar
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   canvas.style.maxWidth = '100%';
   canvas.style.height = 'auto';
 
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.imageSmoothingEnabled = false;
 
   ctx.fillStyle = '#f1f5f9';
   ctx.fillRect(0, 0, width, height);
@@ -1262,10 +1265,10 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
 
   const tableTop = pad + bannerH + gapAfterBanner;
   const colWidths = tab === 'TOKO'
-    ? [44, 68, 82, 236, 62, 62, 74, 84, 78, 78, 122, 118, 68]
+    ? [48, 72, 88, 260, 66, 66, 78, 88, 84, 84, 130, 124, 72]
     : tab === 'AS'
-      ? [44, 72, 82, 82, 80, 86, 94, 94, 94, 134, 108, 126]
-      : [44, 72, 92, 72, 80, 86, 94, 94, 94, 134, 108, 126];
+      ? [48, 76, 88, 88, 84, 92, 98, 98, 98, 140, 114, 132]
+      : [48, 76, 98, 78, 84, 92, 98, 98, 98, 140, 114, 132];
 
   const totalW = colWidths.reduce((a, b) => a + b, 0);
   const startX = pad + Math.max(0, Math.floor((width - pad * 2 - totalW) / 2));
@@ -1307,10 +1310,10 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
     ctx.strokeRect(curX, colHeaderY, colWidths[i], colHeaderH);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 10.5px "Inter", "Segoe UI", Arial, sans-serif';
+    ctx.font = 'bold 12.5px "Inter", "Segoe UI", Arial, sans-serif';
     ctx.textAlign = (tab === 'TOKO' && i === 3) ? 'left' : 'center';
     const tx = (tab === 'TOKO' && i === 3) ? curX + 10 : curX + colWidths[i] / 2;
-    ctx.fillText(c, tx, colHeaderY + 18);
+    ctx.fillText(c, tx, colHeaderY + 21);
     curX += colWidths[i];
   });
 
@@ -1347,10 +1350,10 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
     ctx.strokeStyle = '#cbd5e1';
     ctx.strokeRect(curX, totRowY, colWidths[i], totalRowH);
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 11.5px "Inter", "Segoe UI", Arial, sans-serif';
+    ctx.font = 'bold 12.5px "Inter", "Segoe UI", Arial, sans-serif';
     ctx.textAlign = (tab === 'TOKO' && i === 3) ? 'left' : 'center';
     const tx = (tab === 'TOKO' && i === 3) ? curX + 10 : curX + colWidths[i] / 2;
-    ctx.fillText(String(v), tx, totRowY + 19);
+    ctx.fillText(String(v), tx, totRowY + 22);
     curX += colWidths[i];
   });
 
@@ -1412,11 +1415,11 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
       ctx.strokeRect(x, y, colWidths[cIdx], rowHeight);
 
       const isBold = Boolean(cellBgs[cIdx]) || cIdx === 1 || cIdx === 2;
-      ctx.font = `${isBold ? 'bold' : 'normal'} 11.5px "Inter", "Segoe UI", Arial, sans-serif`;
+      ctx.font = `${isBold ? 'bold' : 'normal'} 12.5px "Inter", "Segoe UI", Arial, sans-serif`;
       ctx.fillStyle = (tab === 'TOKO' && cIdx === 11 && r.adaStokNoSales === 1) ? '#be123c' : '#0f172a';
       ctx.textAlign = (tab === 'TOKO' && cIdx === 3) ? 'left' : 'center';
       const tx = (tab === 'TOKO' && cIdx === 3) ? x + 10 : x + colWidths[cIdx] / 2;
-      ctx.fillText(String(v ?? ''), tx, y + 18);
+      ctx.fillText(String(v ?? ''), tx, y + 21);
       x += colWidths[cIdx];
     });
   }
