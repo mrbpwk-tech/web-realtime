@@ -1198,44 +1198,45 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
   const selAs = $('filterAs') ? $('filterAs').value : 'ALL';
   const headerTime = getHeaderTime(selCab);
 
-  const width = tab === 'TOKO' ? 1360 : 1240;
-  const pad = 32;
-  const rowHeight = 32;
-  const groupHeaderH = 30;
-  const colHeaderH = 32;
-  const totalRowH = 34;
+  const FONT_SANS = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
+  const width = tab === 'TOKO' ? 1480 : 1340;
+  const pad = 28;
+  const rowHeight = 36;
+  const groupHeaderH = 32;
+  const colHeaderH = 36;
+  const totalRowH = 38;
   const tableHeaderTotalH = groupHeaderH + colHeaderH + totalRowH;
   const tableHeight = tableHeaderTotalH + Math.max(1, rows.length) * rowHeight;
 
   const ctx = canvas.getContext('2d');
   ctx.save();
-  ctx.font = '14px "Inter", "Segoe UI", Arial, sans-serif';
+  ctx.font = `600 14px ${FONT_SANS}`;
   let wrappedAnalysisLines = [];
   if (includeAnalysis && analysisRaw.trim()) {
     analysisRaw.split('\n').forEach(para => {
       if (!para.trim()) {
         wrappedAnalysisLines.push('');
       } else {
-        wrappedAnalysisLines.push(...wrapCanvasText(ctx, para, width - pad * 2 - 32));
+        wrappedAnalysisLines.push(...wrapCanvasText(ctx, para, width - pad * 2 - 36));
       }
     });
   }
   ctx.restore();
 
   const analysisBoxHeight = includeAnalysis && wrappedAnalysisLines.length > 0
-    ? (wrappedAnalysisLines.length * 22 + 56)
+    ? (wrappedAnalysisLines.length * 23 + 60)
     : 0;
-  const bannerH = 72;
-  const gapAfterBanner = 18;
-  const gapAfterTable = analysisBoxHeight > 0 ? 20 : 0;
+  const bannerH = 74;
+  const gapAfterBanner = 16;
+  const gapAfterTable = analysisBoxHeight > 0 ? 18 : 0;
   const height = pad + bannerH + gapAfterBanner + tableHeight + gapAfterTable + analysisBoxHeight + pad;
 
-  // Target skala 2.5x - 3x (HD tajam dan stabil tanpa pecah saat di-resample)
-  const MAX_CANVAS_DIM = 12000;
+  // Skala 2x bersih agar teks tajam, tidak berbayang, dan aman untuk banyak baris
+  const MAX_CANVAS_DIM = 14000;
   const maxSafeScale = Math.min(MAX_CANVAS_DIM / width, MAX_CANVAS_DIM / height);
-  const scale = Math.max(2, Math.min(3, maxSafeScale));
+  const scale = Math.max(1.5, Math.min(2, maxSafeScale));
 
-  // Set buffer canvas ke resolusi HD lalu skalakan koordinat gambar
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   canvas.style.maxWidth = '100%';
@@ -1243,7 +1244,6 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
 
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
 
   ctx.fillStyle = '#f1f5f9';
   ctx.fillRect(0, 0, width, height);
@@ -1256,29 +1256,29 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
   ctx.fill();
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 18px "Inter", "Segoe UI", Arial, sans-serif';
+  ctx.font = `700 19px ${FONT_SANS}`;
   const tabTitle = tab === 'TOKO' ? 'DETAIL PER TOKO' : tab === 'AS' ? 'REKAP PER AS' : 'REKAP PER AM';
-  ctx.fillText(`DASHBOARD MONITORING REALTIME (${headerTime}) — ${tabTitle}`, pad + 18, pad + 27);
+  ctx.fillText(`DASHBOARD MONITORING REALTIME (${headerTime}) — ${tabTitle}`, pad + 18, pad + 30);
 
-  ctx.font = '12.5px "Inter", "Segoe UI", Arial, sans-serif';
-  ctx.fillStyle = '#cbd5e1';
-  ctx.fillText(`Filter: CAB = ${selCab} | AM = ${selAm} | AS = ${selAs}   •   Total Ditampilkan: ${fmt(rows.length)} baris (Lengkap)`, pad + 18, pad + 49);
+  ctx.font = `600 13px ${FONT_SANS}`;
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillText(`Filter: CAB = ${selCab} | AM = ${selAm} | AS = ${selAs}   •   Total Ditampilkan: ${fmt(rows.length)} baris`, pad + 18, pad + 54);
 
   const tableTop = pad + bannerH + gapAfterBanner;
   const colWidths = tab === 'TOKO'
-    ? [48, 72, 88, 260, 66, 66, 78, 88, 84, 84, 130, 124, 72]
+    ? [52, 78, 96, 290, 72, 72, 86, 96, 92, 92, 138, 132, 76]
     : tab === 'AS'
-      ? [48, 76, 88, 88, 84, 92, 98, 98, 98, 140, 114, 132]
-      : [48, 76, 98, 78, 84, 92, 98, 98, 98, 140, 114, 132];
+      ? [52, 82, 96, 96, 90, 98, 106, 106, 106, 148, 122, 142]
+      : [52, 82, 106, 84, 90, 98, 106, 106, 106, 148, 122, 142];
 
   const totalW = colWidths.reduce((a, b) => a + b, 0);
-  const startX = pad + Math.max(0, Math.floor((width - pad * 2 - totalW) / 2));
+  const startX = Math.round(pad + Math.max(0, (width - pad * 2 - totalW) / 2));
 
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(startX, tableTop, totalW, tableHeight);
 
   const cols = tab === 'TOKO'
-    ? ['NO', 'CAB', 'KDTK', 'TOKO', 'AS', 'AM', 'DCI/IGR', 'STOK H-1', 'SALES QTY', 'STOK', 'SALES RPH', 'ADA STOK NO SLS', '%SOLD']
+    ? ['NO', 'CAB', 'KDTK', 'TOKO', 'AS', 'AM', 'DCI/IGR', 'STOK H-1', 'SALES QTY', 'STOK', 'SALES RPH', 'STOK NO SLS', '%SOLD']
     : tab === 'AS'
       ? ['NO', 'CAB', 'AS', 'AM', 'ΣTOKO', 'TOKO SLS', 'STOK H-1', 'SALES QTY', 'STOK', 'SALES RPH', 'SPD', 'TOKO NO SALES']
       : ['NO', 'CAB', 'AM', 'ΣAS', 'ΣTOKO', 'TOKO SLS', 'STOK H-1', 'SALES QTY', 'STOK', 'SALES RPH', 'SPD', 'TOKO NO SALES'];
@@ -1294,12 +1294,12 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
   ctx.fillRect(startX, tableTop, totalW, groupHeaderH);
   ctx.strokeStyle = '#334155';
   ctx.lineWidth = 1;
-  ctx.strokeRect(startX + preRtW, tableTop, rtW, groupHeaderH);
+  ctx.strokeRect(startX + preRtW + 0.5, tableTop + 0.5, rtW - 1, groupHeaderH - 1);
 
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = 'bold 11px "Inter", "Segoe UI", Arial, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `700 12px ${FONT_SANS}`;
   ctx.textAlign = 'center';
-  ctx.fillText(`REALTIME ${headerTime}`, startX + preRtW + rtW / 2, tableTop + 17);
+  ctx.fillText(`REALTIME ${headerTime}`, Math.round(startX + preRtW + rtW / 2), tableTop + 20);
 
   const colHeaderY = tableTop + groupHeaderH;
   let curX = startX;
@@ -1307,14 +1307,16 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
     const isStokH1 = (tab === 'TOKO' && i === 7) || (tab !== 'TOKO' && i === 6);
     ctx.fillStyle = isStokH1 ? '#1d4ed8' : '#1e293b';
     ctx.fillRect(curX, colHeaderY, colWidths[i], colHeaderH);
-    ctx.strokeStyle = '#334155';
-    ctx.strokeRect(curX, colHeaderY, colWidths[i], colHeaderH);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(curX + 0.5, colHeaderY + 0.5, colWidths[i] - 1, colHeaderH - 1);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 12.5px "Inter", "Segoe UI", Arial, sans-serif';
-    ctx.textAlign = (tab === 'TOKO' && i === 3) ? 'left' : 'center';
-    const tx = (tab === 'TOKO' && i === 3) ? curX + 10 : curX + colWidths[i] / 2;
-    ctx.fillText(c, tx, colHeaderY + 21);
+    ctx.font = `700 13px ${FONT_SANS}`;
+    const isLeft = tab === 'TOKO' && i === 3;
+    ctx.textAlign = isLeft ? 'left' : 'center';
+    const tx = isLeft ? curX + 10 : Math.round(curX + colWidths[i] / 2);
+    ctx.fillText(c, tx, colHeaderY + 23);
     curX += colWidths[i];
   });
 
@@ -1349,12 +1351,14 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
   curX = startX;
   totVals.forEach((v, i) => {
     ctx.strokeStyle = '#cbd5e1';
-    ctx.strokeRect(curX, totRowY, colWidths[i], totalRowH);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(curX + 0.5, totRowY + 0.5, colWidths[i] - 1, totalRowH - 1);
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 12.5px "Inter", "Segoe UI", Arial, sans-serif';
-    ctx.textAlign = (tab === 'TOKO' && i === 3) ? 'left' : 'center';
-    const tx = (tab === 'TOKO' && i === 3) ? curX + 10 : curX + colWidths[i] / 2;
-    ctx.fillText(String(v), tx, totRowY + 22);
+    ctx.font = `700 13.5px ${FONT_SANS}`;
+    const isLeft = tab === 'TOKO' && i === 3;
+    ctx.textAlign = isLeft ? 'left' : 'center';
+    const tx = isLeft ? curX + 10 : Math.round(curX + colWidths[i] / 2);
+    ctx.fillText(String(v), tx, totRowY + 24);
     curX += colWidths[i];
   });
 
@@ -1379,7 +1383,7 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
     let cellBgs = {};
     if (tab === 'TOKO') {
       vals = [
-        rIdx + 1, r.cab, r.kdtk, (r.toko || '').slice(0, 28), r.as, r.am, r.ket,
+        rIdx + 1, r.cab, r.kdtk, (r.toko || '').slice(0, 30), r.as, r.am, r.ket,
         r.stokH1 === 0 ? '-' : fmt(r.stokH1),
         fmt(r.salesQty), fmt(r.stok), fmt(r.salesRph),
         r.adaStokNoSales, `${r.pctSold}%`
@@ -1412,20 +1416,22 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
     vals.forEach((v, cIdx) => {
       ctx.fillStyle = cellBgs[cIdx] || baseRowFill;
       ctx.fillRect(x, y, colWidths[cIdx], rowHeight);
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.strokeRect(x, y, colWidths[cIdx], rowHeight);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, colWidths[cIdx] - 1, rowHeight - 1);
 
       const isBold = Boolean(cellBgs[cIdx]) || cIdx === 1 || cIdx === 2;
-      ctx.font = `${isBold ? 'bold' : 'normal'} 12.5px "Inter", "Segoe UI", Arial, sans-serif`;
+      ctx.font = `${isBold ? '700' : '600'} 13.5px ${FONT_SANS}`;
       ctx.fillStyle = (tab === 'TOKO' && cIdx === 11 && r.adaStokNoSales === 1) ? '#be123c' : '#0f172a';
-      ctx.textAlign = (tab === 'TOKO' && cIdx === 3) ? 'left' : 'center';
-      const tx = (tab === 'TOKO' && cIdx === 3) ? x + 10 : x + colWidths[cIdx] / 2;
-      ctx.fillText(String(v ?? ''), tx, y + 21);
+      const isLeft = tab === 'TOKO' && cIdx === 3;
+      ctx.textAlign = isLeft ? 'left' : 'center';
+      const tx = isLeft ? x + 10 : Math.round(x + colWidths[cIdx] / 2);
+      ctx.fillText(String(v ?? ''), tx, y + 23);
       x += colWidths[cIdx];
     });
   }
 
-  ctx.strokeStyle = '#94a3b8';
+  ctx.strokeStyle = '#64748b';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(startX, tableTop, totalW, tableHeight);
   ctx.textAlign = 'left';
@@ -1440,13 +1446,13 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
     ctx.stroke();
 
     ctx.fillStyle = '#4c1d95';
-    ctx.font = 'bold 13.5px "Inter", "Segoe UI", Arial, sans-serif';
-    ctx.fillText('ANALISA & ARAHAN TINDAK LANJUT (AM / AS)', pad + 16, boxY + 25);
+    ctx.font = `700 14px ${FONT_SANS}`;
+    ctx.fillText('ANALISA & ARAHAN TINDAK LANJUT (AM / AS)', pad + 18, boxY + 26);
 
-    ctx.fillStyle = '#1e293b';
-    ctx.font = '13px "Inter", "Segoe UI", Arial, sans-serif';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `600 13.5px ${FONT_SANS}`;
     wrappedAnalysisLines.forEach((lineStr, idx) => {
-      ctx.fillText(lineStr, pad + 16, boxY + 48 + idx * 20);
+      ctx.fillText(lineStr, pad + 18, boxY + 50 + idx * 23);
     });
   }
 }
