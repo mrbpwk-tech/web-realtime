@@ -1230,19 +1230,20 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
   const gapAfterTable = analysisBoxHeight > 0 ? 20 : 0;
   const height = pad + bannerH + gapAfterBanner + tableHeight + gapAfterTable + analysisBoxHeight + pad;
 
-  // Target skala 4x (Ultra HD), dibatasi otomatis agar tidak melebihi limit kanvas browser (15.000px)
-  const MAX_CANVAS_DIM = 15000;
+  // Target skala 2.5x - 3x (HD tajam dan stabil tanpa pecah saat di-resample)
+  const MAX_CANVAS_DIM = 12000;
   const maxSafeScale = Math.min(MAX_CANVAS_DIM / width, MAX_CANVAS_DIM / height);
-  const scale = Math.max(2, Math.min(4, maxSafeScale));
+  const scale = Math.max(2, Math.min(3, maxSafeScale));
 
-  // Set buffer canvas ke resolusi Ultra HD lalu skalakan koordinat gambar
+  // Set buffer canvas ke resolusi HD lalu skalakan koordinat gambar
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   canvas.style.maxWidth = '100%';
   canvas.style.height = 'auto';
 
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   ctx.fillStyle = '#f1f5f9';
   ctx.fillRect(0, 0, width, height);
