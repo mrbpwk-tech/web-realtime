@@ -985,7 +985,7 @@ onEl('btnExportCSV', 'click', () => {
 updateFilterVisibilityAndSortOptions();
 
 // ==========================================
-// EXPORT GAMBAR (JPG) & FITUR TAMBAHAN ANALISA / BAGIKAN GAMBAR
+// EXPORT GAMBAR (HD PNG) & FITUR TAMBAHAN ANALISA / BAGIKAN GAMBAR
 // ==========================================
 function getAnalysisStatsSummary() {
   const tab = state.activeTab;
@@ -1198,6 +1198,9 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
   const selAs = $('filterAs') ? $('filterAs').value : 'ALL';
   const headerTime = getHeaderTime(selCab);
 
+  // Skala HD (2x - 3x) agar teks, garis tabel, dan angka tajam saat di-export / dibagikan
+  const scale = Math.max(2, Math.min(3, window.devicePixelRatio || 2));
+
   const width = tab === 'TOKO' ? 1280 : 1180;
   const pad = 28;
   const rowHeight = 28;
@@ -1207,18 +1210,20 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
   const tableHeaderTotalH = groupHeaderH + colHeaderH + totalRowH;
   const tableHeight = tableHeaderTotalH + Math.max(1, rows.length) * rowHeight;
 
-  const measureCtx = canvas.getContext('2d');
-  measureCtx.font = '13px "Inter", "Segoe UI", Arial, sans-serif';
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.font = '13px "Inter", "Segoe UI", Arial, sans-serif';
   let wrappedAnalysisLines = [];
   if (includeAnalysis && analysisRaw.trim()) {
     analysisRaw.split('\n').forEach(para => {
       if (!para.trim()) {
         wrappedAnalysisLines.push('');
       } else {
-        wrappedAnalysisLines.push(...wrapCanvasText(measureCtx, para, width - pad * 2 - 32));
+        wrappedAnalysisLines.push(...wrapCanvasText(ctx, para, width - pad * 2 - 32));
       }
     });
   }
+  ctx.restore();
 
   const analysisBoxHeight = includeAnalysis && wrappedAnalysisLines.length > 0
     ? (wrappedAnalysisLines.length * 20 + 52)
@@ -1228,9 +1233,13 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
   const gapAfterTable = analysisBoxHeight > 0 ? 18 : 0;
   const height = pad + bannerH + gapAfterBanner + tableHeight + gapAfterTable + analysisBoxHeight + pad;
 
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
+  // Set buffer canvas ke resolusi tinggi (scale x) lalu skalakan koordinat gambar
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  canvas.style.maxWidth = '100%';
+  canvas.style.height = 'auto';
+
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
   ctx.fillStyle = '#f1f5f9';
   ctx.fillRect(0, 0, width, height);
@@ -1441,8 +1450,8 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
 function getExportFilename(withAnalysis = false) {
   const cab = $('filterCab') ? $('filterCab').value : 'ALL';
   return withAnalysis
-    ? `Laporan_${state.activeTab}_${cab}_Analisa.jpg`
-    : `Laporan_${state.activeTab}_${cab}.jpg`;
+    ? `Laporan_${state.activeTab}_${cab}_Analisa.png`
+    : `Laporan_${state.activeTab}_${cab}.png`;
 }
 
 async function shareOrDownloadRenderedImage(forceTableOnly = false) {
@@ -1456,7 +1465,7 @@ async function shareOrDownloadRenderedImage(forceTableOnly = false) {
 
   canvas.toBlob(async (blob) => {
     if (!blob) return;
-    const file = new File([blob], fileName, { type: 'image/jpeg' });
+    const file = new File([blob], fileName, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({
@@ -1470,9 +1479,9 @@ async function shareOrDownloadRenderedImage(forceTableOnly = false) {
     }
     const link = document.createElement('a');
     link.download = fileName;
-    link.href = canvas.toDataURL('image/jpeg', 0.95);
+    link.href = canvas.toDataURL('image/png');
     link.click();
-  }, 'image/jpeg', 0.95);
+  }, 'image/png');
 }
 
 function openExportImageModal(defaultIncludeAnalysis = false) {
@@ -1524,7 +1533,7 @@ onEl('btnDownloadImg', 'click', () => {
   if (!canvas) return;
   const link = document.createElement('a');
   link.download = getExportFilename(useAnalysis);
-  link.href = canvas.toDataURL('image/jpeg', 0.95);
+  link.href = canvas.toDataURL('image/png');
   link.click();
 });
 
