@@ -1292,6 +1292,26 @@ function drawRoundedRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function getImageExportRows() {
+  const allRows = state.lastComputedRows || [];
+  if (state.activeTab !== 'TOKO') return allRows;
+
+  const selCab = $('filterCab') ? $('filterCab').value : 'ALL';
+  const selAm = $('filterAm') ? $('filterAm').value : 'ALL';
+  const selAs = $('filterAs') ? $('filterAs').value : 'ALL';
+  const selKet = $('filterKet') ? $('filterKet').value : 'ALL';
+  const selStatus = $('filterStatus') ? $('filterStatus').value : 'ALL';
+
+  const isSingleCabAllAmAsAllKetAllStatus =
+    selCab !== 'ALL' &&
+    selAm === 'ALL' &&
+    selAs === 'ALL' &&
+    selKet === 'ALL' &&
+    selStatus === 'ALL';
+
+  return isSingleCabAllAmAsAllKetAllStatus ? allRows.slice(0, 50) : allRows;
+}
+
 function renderExportImageCanvas(forceIncludeAnalysis = null) {
   const canvas = $('exportPreviewCanvas');
   if (!canvas) return;
@@ -1299,7 +1319,7 @@ function renderExportImageCanvas(forceIncludeAnalysis = null) {
     ? forceIncludeAnalysis
     : ($('chkIncludeAnalysisInImg') ? $('chkIncludeAnalysisInImg').checked : false);
   const analysisRaw = ($('analysisTextBox') ? $('analysisTextBox').value : '').replace(/\*/g, '');
-  const rows = state.lastComputedRows || [];
+  const rows = getImageExportRows();
   const tab = state.activeTab;
   const selCab = $('filterCab') ? $('filterCab').value : 'ALL';
   const selAm = $('filterAm') ? $('filterAm').value : 'ALL';
