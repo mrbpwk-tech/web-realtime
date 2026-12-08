@@ -22,14 +22,59 @@ function onEl(id, eventName, handler) {
   if (el) el.addEventListener(eventName, handler);
 }
 
-// Pemetaan Nama Item Realtime -> Kode/Nama SKU di MRB QTY
+const REALTIME_TO_MRB_SKU = {
+  'MR.BREAD TAWAR': '10029536',
+  'MR.BREAD COKLAT KEJU': '10029542',
+  'MR.BREAD PISANG CKLT': '10029543',
+  'MR.BRD RT.SBK KJU150': '10029545',
+  'MR.BREAD TAWAR KUPAS': '10031694',
+  'MR.BRD ROTI KASUR150': '10033661',
+  'MR.BREAD TW.KPS PAND': '20001203',
+  'M.BRD RK KBNSI 6S180': '20010387',
+  'M.BRD RK CKLAT 6S180': '20015478',
+  'MR.BREAD MANIS CHO 4': '20020008',
+  'M/B PDN C/SRKY 4S130': '20041084',
+  'MR.BRD TWR GANDUM MS': '20042205',
+  'M/B SANDW.CKLT SPCL': '20064211',
+  'M.BRD RK C/KJU 4S130': '20069665',
+  'M.BRD RK C/SSU 4S130': '20070168',
+  'MR.BRD KSR CHO BNANA': '20074955',
+  'MR.BRD SANDW KR.KJU': '20087513',
+  'MR.BRD SISIR MRGARIN': '20096536',
+  'MR.BRD SISIR COKELAT': '20104117',
+  'MR.BREAD TAWAR TEBAL': '20117083',
+  'MR.BRD SBK SOFT CHSE': '20127047',
+  'MR.BRD SNDW MRGRN': '20127597',
+  'MR.BRD ISI KEJU SUSU': '20129486',
+  'MR.BRD RT ISI DG AYM': '20134627',
+  'MR.BRD TAWAR TEBAL4S': '20135659',
+  'MR.BRD TWR KUPAS 15S': '20135734',
+  'MR.BREAD SOFT CHOCO': '20136705',
+  'MR.BREAD CKLT KCNG': '20137419',
+  'MR.BREAD MUNG BEAN': '20138653',
+  'MR.BREAD SOFT SRKAYA': '20139188',
+  'MR.BREAD CRM MEISES': '20140129'
+};
+
+// Pemetaan Nama Item Realtime -> Kode SKU di MRB QTY
 function mapRealtimeItemToKeywords(rtName) {
-  const n = (rtName || '').toUpperCase();
-  if (n.includes('KBNSI') && n.includes('180')) return ['20010387', 'KOMBINASI  6S'];
-  if (n.includes('CKLAT') && n.includes('180')) return ['20015478', 'COKLAT 6S'];
-  if (n.includes('C/SSU') && n.includes('130')) return ['20070168', 'COKLAT SUSU 4S'];
-  if (n.includes('C/KJU') && n.includes('130')) return ['20069665', 'COKLAT KEJU 4S'];
-  if (n.includes('SBK') && n.includes('KJU') && n.includes('150')) return ['10029545', 'SOBEK KEJU PCK 150'];
+  const n = (rtName || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  if (!n) return [];
+  if (REALTIME_TO_MRB_SKU[n]) return [REALTIME_TO_MRB_SKU[n]];
+
+  const matched = [];
+  for (const [rtKey, skuCode] of Object.entries(REALTIME_TO_MRB_SKU)) {
+    if (n.includes(rtKey) || rtKey.includes(n)) {
+      matched.push(skuCode);
+    }
+  }
+  if (matched.length > 0) return [...new Set(matched)];
+
+  if (n.includes('KBNSI') && n.includes('180')) return ['20010387'];
+  if (n.includes('CKLAT') && n.includes('180')) return ['20015478'];
+  if (n.includes('C/SSU') && n.includes('130')) return ['20070168'];
+  if (n.includes('C/KJU') && n.includes('130')) return ['20069665'];
+  if (n.includes('SBK') && n.includes('KJU') && n.includes('150')) return ['10029545'];
   return [n];
 }
 
@@ -170,8 +215,9 @@ function resetRealtimeOnly(rerender = true) {
   state.realtimeSkus.clear();
   state.currentPage = 1;
 
+  if ($('txtRealtimeInput')) $('txtRealtimeInput').value = '';
   if ($('fileRealtime')) $('fileRealtime').value = '';
-  if ($('statusRealtime')) $('statusRealtime').innerHTML = '<span class="text-amber-600">Belum diupload (0/6 Cabang)</span>';
+  if ($('statusRealtime')) $('statusRealtime').innerHTML = '<span class="text-amber-600">Belum ada teks realtime (0 Cabang)</span>';
   if ($('branchBadges')) $('branchBadges').innerHTML = '';
 
   recomputeMrb();
@@ -337,30 +383,56 @@ function recomputeMrb() {
     state.mrbByStoreAll[kode] = (state.mrbByStoreAll[kode] || 0) + orderVal;
 
     const skuText = (row['textbox2'] || row['Textbox2'] || '').toString().toUpperCase();
-    if (activeKeywords.length === 0 || activeKeywords.some(kw => skuText.includes(kw))) {
+    const tb2Text = (row['textbox2'] || row['Textbox2'] || '').toString().toUpperCase();
+    const combinedSku = `${skuText} ${tb2Text}`;
+    if (activeKeywords.length === 0 || activeKeywords.some(kw => combinedSku.includes(kw))) {
       state.mrbByStoreMatched[kode] = (state.mrbByStoreMatched[kode] || 0) + orderVal;
     }
   });
 }
 
-// 3. Parse File Realtime (Mendukung hingga 6 file / blok laporan)
-onEl('fileRealtime', 'change', async (e) => {
-  const files = Array.from(e.target.files || []);
+// 3. Input Teks Realtime Cabang (Paste / Ketik langsung multi-item & multi-halaman)
+function upgradeRealtimeInputToTextarea() {
+  const fileInput = $('fileRealtime');
+  if (!fileInput || $('txtRealtimeInput')) return;
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'space-y-2 mt-1';
+  wrapper.innerHTML = [
+    '<textarea id="txtRealtimeInput" rows="5" placeholder="Tempel (paste) teks laporan realtime di sini, contoh:\nBerikut Sales Item\nM.BRD RK KBNSI 6S180\nCabang: G137\nTOKO:F14R-CEMPAKA PU|   0|         0|   8" class="w-full text-xs font-mono p-2.5 border border-slate-300 rounded-lg bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>',
+    '<div class="flex items-center gap-2">',
+    '<button type="button" id="btnProsesRealtimeText" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition">▶ Proses Teks Realtime</button>',
+    '<button type="button" id="btnClearRealtimeText" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 transition">Bersihkan Teks</button>',
+    '</div>'
+  ].join('');
+
+  fileInput.parentNode.replaceChild(wrapper, fileInput);
+}
+
+function handleProcessRealtimeText() {
+  const ta = $('txtRealtimeInput');
   const statusEl = $('statusRealtime');
-  if (!files.length) return;
-  if (statusEl) statusEl.innerHTML = `<span class="text-blue-600">⏳ Memproses ${files.length} file realtime...</span>`;
+  const rawText = ta ? ta.value : '';
+  if (!rawText.trim()) {
+    if (statusEl) statusEl.innerHTML = '<span class="text-rose-600">✘ Teks realtime masih kosong. Silakan tempel teks terlebih dahulu.</span>';
+    return;
+  }
+  if (statusEl) statusEl.innerHTML = '<span class="text-blue-600">⏳ Memproses teks realtime...</span>';
   try {
-    for (const file of files) {
-      const text = await file.text();
-      parseRealtimeText(text.replace(/^\uFEFF/, ''));
-    }
+    parseRealtimeText(rawText.replace(/^\uFEFF/, ''));
     recomputeMrb();
     updateBranchBadges();
     renderDashboard();
   } catch (err) {
-    if (statusEl) statusEl.innerHTML = `<span class="text-rose-600">✘ Gagal membaca file realtime: ${err.message}</span>`;
+    if (statusEl) statusEl.innerHTML = `<span class="text-rose-600">✘ Gagal memproses teks realtime: ${err.message}</span>`;
   }
-});
+}
+
+function normalizeTimestampSortKey(ts) {
+  const m = (ts || '').trim().match(/^(\d{2})-(\d{2})-(\d{4})\s+(\d{2}:\d{2}:\d{2})$/);
+  if (m) return `${m[3]}-${m[2]}-${m[1]} ${m[4]}`;
+  return ts || '';
+}
 
 function parseRealtimeText(text) {
   const lines = (text || '').split(/\r?\n/);
@@ -369,26 +441,30 @@ function parseRealtimeText(text) {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
+    if (!line) continue;
 
-    if (line.startsWith('Berikut Sales Item')) {
-      currentItem = (lines[i + 1] || '').trim();
+    if (/^berikut sales item/i.test(line)) {
+      const sameLineItem = line.replace(/^berikut sales item\s*:?/i, '').trim();
+      currentItem = sameLineItem || (lines[i + 1] || '').trim();
       if (currentItem) state.realtimeSkus.add(currentItem);
-    } else if (line.startsWith('Cabang:')) {
-      currentGudang = line.replace('Cabang:', '').trim();
+    } else if (/^cabang\s*:/i.test(line)) {
+      currentGudang = line.replace(/^cabang\s*:/i, '').trim();
       if (!state.realtimeByGudang[currentGudang]) {
         state.realtimeByGudang[currentGudang] = { lastUpdate: '', stores: {} };
       }
-    } else if (line.startsWith('Last Update:')) {
-      const ts = line.replace('Last Update:', '').trim();
+    } else if (/^last update\s*:/i.test(line)) {
+      const ts = line.replace(/^last update\s*:/i, '').trim();
       if (currentGudang && state.realtimeByGudang[currentGudang]) {
-        if (ts > state.realtimeByGudang[currentGudang].lastUpdate) {
+        const prevKey = normalizeTimestampSortKey(state.realtimeByGudang[currentGudang].lastUpdate);
+        const nextKey = normalizeTimestampSortKey(ts);
+        if (!prevKey || nextKey >= prevKey) {
           state.realtimeByGudang[currentGudang].lastUpdate = ts;
         }
       }
-    } else if (line.startsWith('TOKO:') && currentGudang) {
+    } else if (/^toko\s*:/i.test(line) && currentGudang) {
       const parts = line.split('|');
       if (parts.length >= 4) {
-        const kodePart = parts[0].replace('TOKO:', '').trim();
+        const kodePart = parts[0].replace(/^toko\s*:/i, '').trim();
         const kode = kodePart.split('-')[0].trim();
         const qty = parseFloat(parts[1].replace(/,/g, '').trim()) || 0;
         const rp = parseFloat(parts[2].replace(/,/g, '').trim()) || 0;
@@ -408,6 +484,38 @@ function parseRealtimeText(text) {
   const uploadedCount = Object.keys(state.realtimeByGudang).length;
   const statusEl = $('statusRealtime');
   if (statusEl) statusEl.innerHTML = `<span class="text-emerald-600">✔ ${uploadedCount} Gudang/Cabang aktif (${state.realtimeSkus.size} SKU)</span>`;
+}
+
+function bindRealtimeTextEvents() {
+  upgradeRealtimeInputToTextarea();
+  const btnProses = $('btnProsesRealtimeText');
+  if (btnProses && !btnProses.dataset.bound) {
+    btnProses.dataset.bound = '1';
+    btnProses.addEventListener('click', handleProcessRealtimeText);
+  }
+  const btnClear = $('btnClearRealtimeText');
+  if (btnClear && !btnClear.dataset.bound) {
+    btnClear.dataset.bound = '1';
+    btnClear.addEventListener('click', () => {
+      if ($('txtRealtimeInput')) $('txtRealtimeInput').value = '';
+    });
+  }
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target && e.target.closest('#btnProsesRealtimeText')) {
+    e.preventDefault();
+    handleProcessRealtimeText();
+  } else if (e.target && e.target.closest('#btnClearRealtimeText')) {
+    e.preventDefault();
+    if ($('txtRealtimeInput')) $('txtRealtimeInput').value = '';
+  }
+});
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bindRealtimeTextEvents);
+} else {
+  bindRealtimeTextEvents();
 }
 
 function updateBranchBadges() {
