@@ -1144,6 +1144,14 @@ function renderAnalysisSummaryCards() {
   )).join('');
 }
 
+function getTimeOfDayGreeting() {
+  const hour = new Date().getHours();
+  if (hour >= 4 && hour < 11) return 'Pagi';
+  if (hour >= 11 && hour < 15) return 'Siang';
+  if (hour >= 15 && hour < 18) return 'Sore';
+  return 'Malam';
+}
+
 function generateShareAnalysisText(overrideRole = null) {
   const tab = state.activeTab;
   const rows = state.lastComputedRows || [];
@@ -1153,6 +1161,7 @@ function generateShareAnalysisText(overrideRole = null) {
   const headerTime = getHeaderTime(selCab);
   const roleChoice = overrideRole || ($('analysisTargetRole') ? $('analysisTargetRole').value : 'AUTO');
   const effectiveRole = roleChoice === 'AUTO' ? tab : roleChoice;
+  const greetingTime = getTimeOfDayGreeting();
 
   if (!rows.length) {
     return [
@@ -1163,11 +1172,11 @@ function generateShareAnalysisText(overrideRole = null) {
     ].join('\n');
   }
 
-  const recipientLabel = effectiveRole === 'AS'
-    ? 'Rekan AS (Area Supervisor)'
+  const recipientTarget = effectiveRole === 'AS'
+    ? 'Bapak/ Ibu AS'
     : effectiveRole === 'TOKO'
-      ? 'Tim Toko & AS/AM'
-      : 'Rekan AM (Area Manager)';
+      ? 'Bapak/ Ibu Toko'
+      : 'Bapak/ Ibu AM';
 
   const scopeParts = [`CAB: *${selCab}*`];
   if (selAm !== 'ALL') scopeParts.push(`AM: *${selAm}*`);
@@ -1176,7 +1185,7 @@ function generateShareAnalysisText(overrideRole = null) {
   let lines = [
     `📊 *ANALISA REALTIME ${headerTime} — ${effectiveRole}*`,
     `Filter: ${scopeParts.join(' | ')}`,
-    `Halo ${recipientLabel}, berikut ringkasan performa & catatan tindak lanjut:`,
+    `Selamat ${greetingTime} ${recipientTarget} Berikut Performance Realtime :`,
     ''
   ];
 
@@ -1211,7 +1220,7 @@ function generateShareAnalysisText(overrideRole = null) {
     }
 
     lines.push('');
-    lines.push('📌 *Action Plan:* Mohon AS & tim toko melakukan pengecekan display/planogram serta dorong penawaran ke kasir pada toko dengan stok ada namun sales masih 0.');
+    lines.push('Terima Kasih | Mr.Bread');
   } else {
     const totToko = rows.reduce((s, r) => s + r.tokoCount, 0);
     const totTokoSales = rows.reduce((s, r) => s + r.tokoSales, 0);
@@ -1251,11 +1260,7 @@ function generateShareAnalysisText(overrideRole = null) {
     }
 
     lines.push('');
-    lines.push(
-      effectiveRole === 'AS'
-        ? '📌 *Arahan AS:* Fokuskan kunjungan/follow-up ke toko *Ada Stok No Sales* di area masing-masing dan pastikan ketersediaan display di jam ramai.'
-        : '📌 *Arahan AM:* Mohon koordinasi bersama para AS untuk mengawal area dengan SPD terendah dan menekan jumlah toko *Ada Stok No Sales* menjelang tutup hari.'
-    );
+    lines.push('Terima Kasih | Mr.Bread');
   }
 
   return lines.join('\n');
